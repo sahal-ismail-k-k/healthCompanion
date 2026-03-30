@@ -365,6 +365,9 @@ export const useAppStore = create<AppState>()(
                     const userDoc = await getDoc(doc(db, 'users', state.user.uid!))
                     if (userDoc.exists()) {
                         set({ user: { ...state.user, ...userDoc.data() } as UserProfile })
+                        if (userDoc.data()?.streaks) {
+                            set({ streaks: userDoc.data().streaks })
+                        }
                     }
 
                     const logsColl = collection(db, 'users', state.user.uid!, 'logs')
@@ -402,10 +405,21 @@ export const useAppStore = create<AppState>()(
                         lastSyncedAt: new Date().toISOString()
                     })
 
+                    // Sync medicine data from Firebase (new medicine Firebase integration)
+                    try {
+                        const { useMedicineStore } = await import('../medicine/store/medicineStore')
+                        await useMedicineStore.getState().syncMedicineWithFirebase(state.user.uid!)
+                    } catch (err) {
+                        console.error('[AppStore] Medicine sync failed:', err)
+                    }
+
                     // Real-time Listeners
                     const unsubProfile = onSnapshot(doc(db, 'users', state.user.uid!), (snap) => {
                         if (snap.exists()) {
                             set((s: AppState) => ({ user: { ...s.user, ...snap.data() } as UserProfile }))
+                            if (snap.data()?.streaks) {
+                                set({ streaks: snap.data().streaks })
+                            }
                         }
                     })
 
@@ -588,6 +602,22 @@ export const useAppStore = create<AppState>()(
                             const docs = snap.docs
                             await Promise.all(docs.map(d => deleteDoc(d.ref)))
                         }
+
+                        // NEW: Also wipe medicine subcollection documents
+                        const medicineDocs = ['profile', 'medicines', 'takenToday', 'adherenceHistory', 'badges']
+                        await Promise.all(
+                            medicineDocs.map(docName =>
+                                deleteDoc(doc(db, 'users', uid, 'medicine', docName))
+                                    .catch(() => { }) // ignore if doc doesn't exist
+                            )
+                        )
+
+                        // NEW: Clean up medicine Firebase listener
+                        try {
+                            const { useMedicineStore } = await import('../medicine/store/medicineStore')
+                            useMedicineStore.getState().cleanupMedicineListener()
+                        } catch { /* ignore */ }
+
                         // Reset streaks in user doc
                         await setDoc(doc(db, 'users', uid), { streaks: { current: 0, longest: 0 } }, { merge: true })
                     } catch (e) {
