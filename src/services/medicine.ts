@@ -1,7 +1,5 @@
-import { getApiKey } from "../lib/ai";
+import { getApiKey, GEMINI_API_URL, fetchWithRetry } from "../lib/ai";
 import { extractTextFromImage } from "./ocr";
-
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent";
 
 const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -104,7 +102,7 @@ export async function analyzeMedicineImage(file: File): Promise<ScannedMedicine[
     if (!apiKey) throw new Error("No API key found. Please configure it in your Profile.");
 
     const base64Image = await fileToBase64(file);
-    const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
+    const response = await fetchWithRetry(`${GEMINI_API_URL}?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -112,22 +110,22 @@ export async function analyzeMedicineImage(file: File): Promise<ScannedMedicine[
                 parts: [
                     {
                         text: `ACT AS A PHARMACIST. 
-                               TASK: Identify ALL medications in the provided prescription or medicine list image.
-                               EXTRACT: 
-                               1. name: Brand or generic name.
-                               2. notes: Brief dosage/instruction (e.g., '1 tab after food').
-                               3. time: Suggest a logical daily time in 24h format (e.g., '09:00', '14:00', '21:00') based on common practices (morning/afternoon/night) or explicit instructions.
-                               
-                               Return ONLY a JSON array:
-                               [
-                                 {
-                                   "name": "string",
-                                   "notes": "string",
-                                   "time": "HH:mm",
-                                   "confidence": "high" | "low",
-                                   "alternatives": ["string"]
-                                 }
-                               ]`
+                                TASK: Identify ALL medications in the provided prescription or medicine list image.
+                                EXTRACT: 
+                                1. name: Brand or generic name.
+                                2. notes: Brief dosage/instruction (e.g., '1 tab after food').
+                                3. time: Suggest a logical daily time in 24h format (e.g., '09:00', '14:00', '21:00') based on common practices (morning/afternoon/night) or explicit instructions.
+                                
+                                Return ONLY a JSON array:
+                                [
+                                  {
+                                    "name": "string",
+                                    "notes": "string",
+                                    "time": "HH:mm",
+                                    "confidence": "high" | "low",
+                                    "alternatives": ["string"]
+                                  }
+                                ]`
                     },
                     {
                         inline_data: { mime_type: file.type, data: base64Image }
@@ -137,7 +135,10 @@ export async function analyzeMedicineImage(file: File): Promise<ScannedMedicine[
         })
     });
 
-    if (!response.ok) throw new Error("AI analysis failed");
+    if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || "AI analysis failed");
+    }
     const result = await response.json();
     const content = result.candidates[0].content.parts[0].text;
 

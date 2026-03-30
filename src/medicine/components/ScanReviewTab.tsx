@@ -78,13 +78,11 @@ export const ScanReviewTab = ({ results, onConfirm, onDiscard }: ScanReviewTabPr
 
     const handleConfirmCard = (idx: number) => {
         let med = localResults[idx]
-        if (med.timeExplicit === false) {
-            const override = getOverride(idx)
-            med = {
-                ...med,
-                time: override.time || med.time,
-                quantity: override.totalPills ? parseInt(override.totalPills, 10) : med.quantity,
-            }
+        const override = getOverride(idx)
+        med = {
+            ...med,
+            time: override.time || med.time,
+            quantity: override.totalPills ? parseInt(override.totalPills, 10) : med.quantity,
         }
         // Mark as confirmed, then fire onConfirm
         setCardDetails(prev => ({ ...prev, [idx]: { ...prev[idx], confirmed: true } }))
@@ -364,49 +362,47 @@ export const ScanReviewTab = ({ results, onConfirm, onDiscard }: ScanReviewTabPr
                                 </div>
                             )}
 
-                            {/* Only shown when doctor did not specify time */}
-                            {med.timeExplicit === false && (
-                                <div className="mb-4 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 space-y-3">
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <AlertTriangle size={13} className="text-amber-500" />
-                                        <p className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest">
-                                            Doctor did not specify a time — please set manually
-                                        </p>
+                            {/* Always allow manual adjustment for all scans to ensure accuracy */}
+                            <div className="mb-4 p-4 rounded-2xl bg-amber-50/20 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800 space-y-3">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <AlertTriangle size={13} className="text-amber-500" />
+                                    <p className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest">
+                                        Adjust schedule and stock if needed
+                                    </p>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                                            Schedule Time *
+                                        </label>
+                                        <input
+                                            type="time"
+                                            value={getOverride(idx).time}
+                                            onChange={e => setUserOverrides(prev => ({
+                                                ...prev,
+                                                [idx]: { ...getOverride(idx), time: e.target.value }
+                                            }))}
+                                            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-xl text-sm font-bold text-slate-800 dark:text-white focus:outline-none focus:border-indigo-400"
+                                        />
                                     </div>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                                Schedule Time *
-                                            </label>
-                                            <input
-                                                type="time"
-                                                value={getOverride(idx).time}
-                                                onChange={e => setUserOverrides(prev => ({
-                                                    ...prev,
-                                                    [idx]: { ...getOverride(idx), time: e.target.value }
-                                                }))}
-                                                className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-xl text-sm font-bold text-slate-800 dark:text-white focus:outline-none focus:border-indigo-400"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                                Total Pills
-                                            </label>
-                                            <input
-                                                type="number"
-                                                min={0}
-                                                placeholder="e.g. 30"
-                                                value={getOverride(idx).totalPills}
-                                                onChange={e => setUserOverrides(prev => ({
-                                                    ...prev,
-                                                    [idx]: { ...getOverride(idx), totalPills: e.target.value }
-                                                }))}
-                                                className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-xl text-sm font-bold text-slate-800 dark:text-white placeholder:text-slate-300 focus:outline-none focus:border-indigo-400"
-                                            />
-                                        </div>
+                                    <div>
+                                        <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                                            Total Pills
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            placeholder="e.g. 30"
+                                            value={getOverride(idx).totalPills}
+                                            onChange={e => setUserOverrides(prev => ({
+                                                ...prev,
+                                                [idx]: { ...getOverride(idx), totalPills: e.target.value }
+                                            }))}
+                                            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-xl text-sm font-bold text-slate-800 dark:text-white placeholder:text-slate-300 focus:outline-none focus:border-indigo-400"
+                                        />
                                     </div>
                                 </div>
-                            )}
+                            </div>
 
                             {/* Fix 4: two-step confirm flow */}
                             {hasDetail || hasError ? (

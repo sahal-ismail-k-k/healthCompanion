@@ -3,12 +3,12 @@ import { useAppStore, type MealEntry, type UserProfile } from "../store/useAppSt
 // We'll use the Gemini 2.0 Flash API via REST to avoid package installation issues
 // Pin model version to avoid breaking changes
 const GEMINI_MODEL = "gemini-2.5-flash"
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1/models/${GEMINI_MODEL}:generateContent`
+export const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`
 
 /**
  * Robust fetch wrapper with exponential backoff retry logic.
  */
-async function fetchWithRetry(url: string, options: RequestInit, maxRetries = 2): Promise<Response> {
+export async function fetchWithRetry(url: string, options: RequestInit, maxRetries = 2): Promise<Response> {
     let lastError: unknown;
 
     for (let i = 0; i <= maxRetries; i++) {

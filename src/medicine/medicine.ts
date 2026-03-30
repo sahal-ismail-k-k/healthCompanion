@@ -1,6 +1,4 @@
-import { getApiKey } from "../lib/ai";
-
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
+import { getApiKey, GEMINI_API_URL, fetchWithRetry } from "../lib/ai";
 
 const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -38,7 +36,7 @@ export async function analyzeMedicineImage(file: File): Promise<ScannedMedicine[
     const base64Image = await fileToBase64(file);
     const mimeType = file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
 
-    const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
+    const response = await fetchWithRetry(`${GEMINI_API_URL}?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -77,8 +75,11 @@ export async function analyzeMedicineImage(file: File): Promise<ScannedMedicine[
             }]
         })
     });
-
-    if (!response.ok) throw new Error("AI analysis failed");
+ 
+    if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || "AI analysis failed. Please check your API key in Profile.");
+    }
     const result = await response.json();
     const content = result.candidates[0].content.parts[0].text;
 
@@ -112,7 +113,7 @@ export async function fetchMedicineOverview(name: string): Promise<MedicineOverv
     const apiKey = getApiKey();
     if (!apiKey) throw new Error("No API key found. Please configure it in your Profile.");
 
-    const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
+    const response = await fetchWithRetry(`${GEMINI_API_URL}?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -132,7 +133,10 @@ Return ONLY a JSON object:
         })
     });
 
-    if (!response.ok) throw new Error("AI overview fetch failed");
+    if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || "AI overview fetch failed");
+    }
     const result = await response.json();
     const content: string = result?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 

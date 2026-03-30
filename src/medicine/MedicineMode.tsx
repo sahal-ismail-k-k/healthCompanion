@@ -85,18 +85,34 @@ export default function MedicineMode() {
     }
 
     const onConfirmScan = (med: ScannedMedicine) => {
-        // Fix 5: use extracted quantity; fall back to 0 (shows 'Set Stock' prompt)
-        const pills = med.quantity ?? 0
-        addMedicine({
-            name: med.name,
-            schedule: med.time,
-            totalPills: pills,
-            remainingPills: pills,
-            notes: med.notes,
-            assignedTo: selectedFamilyMember
-        })
+        const freq = med.frequencyPerDay || 1
+        const totalPills = med.quantity ?? 0
+        // Distribute pills among doses to maintain correct stock tracking
+        // (e.g., 30 pills taken 3x a day = 10 pills tracked per scheduled slot)
+        const pillsPerDose = Math.floor(totalPills / freq)
+
+        for (let i = 0; i < freq; i++) {
+            let scheduledTime = med.time
+            if (i > 0) {
+                // Stagger doses across a 16-hour waking window
+                const [h, m] = med.time.split(':').map(Number)
+                const hoursPerDose = Math.max(4, Math.floor(16 / freq))
+                const newH = (h + (hoursPerDose * i)) % 24
+                scheduledTime = `${String(newH).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+            }
+
+            addMedicine({
+                name: med.name,
+                schedule: scheduledTime,
+                totalPills: pillsPerDose,
+                remainingPills: pillsPerDose,
+                notes: med.notes,
+                assignedTo: selectedFamilyMember
+            })
+        }
+
         setScanResults(prev => prev.filter(m => m.name !== med.name))
-        toast.success(`${med.name} added for ${selectedFamilyMember}!`)
+        toast.success(`${med.name} added for ${selectedFamilyMember}! ${freq > 1 ? `(${freq} daily doses created)` : ''}`)
     }
 
     const handleQuickAdd = (e: React.FormEvent) => {
