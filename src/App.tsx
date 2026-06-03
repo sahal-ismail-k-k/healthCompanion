@@ -54,7 +54,7 @@ function App() {
 
     const timer = setTimeout(() => {
       setShowSplash(false);
-    }, 2000);
+    }, 4500);
     return () => clearTimeout(timer);
   }, [showSplash]);
 
